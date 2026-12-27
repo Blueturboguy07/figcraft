@@ -389,6 +389,9 @@ pub fn on_close_request(app: &mut FigApp, ctx: &Context) {
 /// The custom title bar's Close button uses the same unsaved-file check as a system close event.
 pub(crate) fn request_close(app: &mut FigApp, ctx: &Context) {
     if !app.unsaved().is_empty() {
+        // The question must be seen: the page "Report a Bug" closes, its text stays.
+        #[cfg(not(target_arch = "wasm32"))]
+        craft_publik::report::close();
         app.ui.confirm_close = true;
         ctx.request_repaint();
     } else {

@@ -246,6 +246,15 @@ impl FigApp {
         self.sync_dev_mode();
         self.end_pen_outside_design();
         tabs::relink_presents(self);
+        // For the lines "Also sent" of a bug report: a fixed name, never a file's.
+        #[cfg(not(target_arch = "wasm32"))]
+        craft_publik::report::page(if self.ui.present.is_some() {
+            "Presentation"
+        } else if self.ui.home || !self.has_files() {
+            "Home"
+        } else {
+            "Editor"
+        });
         tabs::tab_bar(self, ui);
         // Control/window work and this pass's physical tab click may have replaced the owner.
         // A shared field ID in that replacement must never consume the old commit marker.
