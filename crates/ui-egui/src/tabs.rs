@@ -16,6 +16,8 @@ use crate::{FigApp, TitleBar};
 pub const HEIGHT: f32 = 40.0;
 const MIN_TAB_WIDTH: f32 = 96.0;
 const OVERFLOW_WIDTH: f32 = 32.0;
+/// The round "Report a Bug" button with its spacing. The web build has no publik module.
+const REPORT_SLOT: f32 = if cfg!(target_arch = "wasm32") { 0.0 } else { 32.0 };
 const OPEN_TIME: f64 = 0.18;
 
 /// Which tabs were open last frame and when the newly opened ones appeared. It is updated in place
@@ -119,8 +121,8 @@ pub fn tab_bar(app: &mut FigApp, ui: &mut Ui) {
             motion.opening.clone()
         });
         let preferred: Vec<f32> = document_tabs.iter().map(|&i| preferred_width(app, i)).collect();
-        // Leave the new-tab button, theme toggle, window controls and a draggable gap free.
-        let room = (rect.max.x - buttons_w - 70.0 - x - 34.0).max(0.0);
+        // Leave the new-tab button, bug button, theme toggle, window controls and a draggable gap free.
+        let room = (rect.max.x - buttons_w - 70.0 - REPORT_SLOT - x - 34.0).max(0.0);
         let present_pref: Vec<f32> = app.ui.presents.iter().map(present_tab_width).collect();
         let present_on = app.ui.present.as_ref().and(app.ui.present_active);
         let active_present = present_on.and_then(|id| app.ui.presents.iter().position(|p| p.id == id));
@@ -244,6 +246,15 @@ pub fn tab_bar(app: &mut FigApp, ui: &mut Ui) {
             app.ui.home = false;
         }
         let theme_r = theme_toggle(app, ui, &t, rect, buttons_w);
+        // "Report a Bug", left of the theme toggle.
+        #[cfg(not(target_arch = "wasm32"))]
+        let theme_r = {
+            let r = theme_r.translate(vec2(-REPORT_SLOT, 0.0));
+            ui.scope_builder(egui::UiBuilder::new().max_rect(r), |ui| {
+                craft_publik::report::button(ui, r.height());
+            });
+            r
+        };
         if app.ui.title_bar != TitleBar::Native {
             drag_free_space(ui, rect, x + 34.0, theme_r.min.x);
         }

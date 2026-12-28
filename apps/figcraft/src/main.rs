@@ -78,6 +78,42 @@ impl eframe::App for App {
     /// guarded background work, poll macOS open events, handle close requests and title
     /// changes, and schedule recovery repaints on the app clock.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // The page "Report a Bug" keeps its keys and dropped files to itself.
+        craft_publik::report::behind(ctx, || self.background(ctx));
+    }
+
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        // Pointer and key events sent over the control channel (`ui.input`), for the window
+        // about to draw.
+        if let Some(events) = with_app(|fig| figcraft_ui_egui::windows::take_input(fig, raw_input.viewport_id)) {
+            raw_input.events.extend(events);
+        }
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        // Sign in with publik comes first: the gate draws itself until the person is signed in
+        // (and, the first time, has chosen how the app pays for AI). Nothing of the app shows before.
+        if !self.gate.ui(ui) {
+            return;
+        }
+        let ctx = ui.ctx().clone();
+        services::parented(frame, || with_app(|fig| figcraft_ui_egui::windows::guard(fig, &ctx, |fig| fig.ui(ui))));
+    }
+
+    fn on_exit(&mut self) {
+        // With the app out of reach (busy), its recovery copies stay for the next start.
+        let copies = recovery::lock(&self.recovery).take();
+        with_app(|fig| services::shutdown(fig, services::config_dir().as_deref(), copies));
+        // Everything is kept: end before the windows' teardown, where AppKit's Touch Bar support
+        // throws on the content view AccessKit restores (craft-libs#3, #781).
+        #[cfg(target_os = "macos")]
+        std::process::exit(0);
+    }
+}
+
+impl App {
+    /// The work of [`eframe::App::logic`].
+    fn background(&mut self, ctx: &egui::Context) {
         {
             let mut slot = self.ctx_slot.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             if slot.is_none() {
@@ -113,34 +149,6 @@ impl eframe::App for App {
         {
             ctx.request_repaint_after(std::time::Duration::from_secs_f64(wait));
         }
-    }
-
-    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw_input: &mut egui::RawInput) {
-        // Pointer and key events sent over the control channel (`ui.input`), for the window
-        // about to draw.
-        if let Some(events) = with_app(|fig| figcraft_ui_egui::windows::take_input(fig, raw_input.viewport_id)) {
-            raw_input.events.extend(events);
-        }
-    }
-
-    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        // Sign in with publik comes first: the gate draws itself until the person is signed in
-        // (and, the first time, has chosen how the app pays for AI). Nothing of the app shows before.
-        if !self.gate.ui(ui) {
-            return;
-        }
-        let ctx = ui.ctx().clone();
-        services::parented(frame, || with_app(|fig| figcraft_ui_egui::windows::guard(fig, &ctx, |fig| fig.ui(ui))));
-    }
-
-    fn on_exit(&mut self) {
-        // With the app out of reach (busy), its recovery copies stay for the next start.
-        let copies = recovery::lock(&self.recovery).take();
-        with_app(|fig| services::shutdown(fig, services::config_dir().as_deref(), copies));
-        // Everything is kept: end before the windows' teardown, where AppKit's Touch Bar support
-        // throws on the content view AccessKit restores (craft-libs#3, #781).
-        #[cfg(target_os = "macos")]
-        std::process::exit(0);
     }
 }
 

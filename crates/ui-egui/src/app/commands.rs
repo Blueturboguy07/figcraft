@@ -61,6 +61,9 @@ impl FigApp {
 
     /// Show an error as a toast, kept as the last error.
     pub fn show_error(&mut self, msg: String) {
+        // For the lines "Also sent" of a bug report. Paths and file names are taken out there.
+        #[cfg(not(target_arch = "wasm32"))]
+        craft_publik::report::message(&msg);
         self.toast(msg.clone());
         self.ui.last_error = Some(msg);
     }
@@ -227,6 +230,11 @@ impl FigApp {
                     }
                 }
                 "preview.close" => self.ui.preview = None,
+                // publik's page, drawn over the app. The web build has no such page.
+                #[cfg(not(target_arch = "wasm32"))]
+                "report.bug" => craft_publik::report::open(),
+                #[cfg(target_arch = "wasm32")]
+                "report.bug" => self.services.open_url("https://github.com/Blueturboguy07/figcraft/issues"),
                 "open.help" => self.services.open_url("https://publikhq.com/figcraft"),
                 // A link in text activated while editing (`text.openLink`): the engine checked it
                 // is a web or mail link.
